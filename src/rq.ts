@@ -1,4 +1,4 @@
-import { unlink } from "node:fs/promises";
+import { unlink, rmdir } from "node:fs/promises";
 import { readdirSync, lstatSync, unlinkSync, rmdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -68,15 +68,44 @@ async function turboDelete(paths: string[], result: RqResult, preserveRoot: bool
     } catch {}
   }
 
-  await Promise.all(allFiles.map(f => unlink(f).catch(() => {})));
+  await deleteFilesConcurrent(allFiles);
   result.deleted += allFiles.length;
 
-  for (let i = allDirs.length - 1; i >= 0; i--) {
-    try { rmdirSync(allDirs[i]!); result.deleted++; } catch {}
+  const useParallelDirs = allDirs.length > 1000 && allFiles.length > allDirs.length * 2;
+  
+  if (useParallelDirs) {
+    const dirsByDepth = groupDirsByDepth(allDirs);
+    const depths = Array.from(dirsByDepth.keys()).sort((a, b) => b - a);
+    for (const depth of depths) {
+      const dirs = dirsByDepth.get(depth);
+      if (!dirs) continue;
+      await deleteDirsConcurrent(dirs);
+      result.deleted += dirs.length;
+    }
+  } else {
+    for (let i = allDirs.length - 1; i >= 0; i--) {
+      try { rmdirSync(allDirs[i]!); result.deleted++; } catch {}
+    }
   }
   
   for (const rootDir of rootDirs) {
     try { rmdirSync(rootDir); result.deleted++; } catch {}
+  }
+}
+
+async function deleteFilesConcurrent(files: string[]): Promise<void> {
+  if (files.length === 0) return;
+  
+  if (files.length <= 3000) {
+    await Promise.all(files.map(f => unlink(f).catch(() => {})));
+    return;
+  }
+  
+  const batchSize = files.length > 20000 ? 2000 : 1500;
+  
+  for (let i = 0; i < files.length; i += batchSize) {
+    const batch = files.slice(i, Math.min(i + batchSize, files.length));
+    await Promise.all(batch.map(f => unlink(f).catch(() => {})));
   }
 }
 
@@ -101,6 +130,51 @@ function collectAllPaths(rootPath: string, files: string[], dirs: string[]): voi
       }
     } catch {}
   }
+}
+
+function groupDirsByDepth(dirs: string[]): Map<number, string[]> {
+  const result = new Map<number, string[]>();
+  for (const dir of dirs) {
+    const depth = dir.split("/").length;
+    let dirsAtDepth = result.get(depth);
+    if (!dirsAtDepth) {
+      dirsAtDepth = [];
+      result.set(depth, dirsAtDepth);
+    }
+    dirsAtDepth.push(dir);
+  }
+  return result;
+}
+
+async function deleteDirsConcurrent(dirs: string[]): Promise<void> {
+  if (dirs.length === 0) return;
+  
+  const concurrencyLimit = Math.min(dirs.length, 200);
+  
+  let active = 0;
+  let idx = 0;
+  
+  return new Promise((resolve) => {
+    function next(): void {
+      while (active < concurrencyLimit && idx < dirs.length) {
+        active++;
+        const dir = dirs[idx++];
+        if (!dir) { active--; continue; }
+        rmdir(dir).catch(() => {}).finally(() => {
+          active--;
+          if (idx >= dirs.length && active === 0) {
+            resolve();
+          } else {
+            next();
+          }
+        });
+      }
+      if (dirs.length === 0 || (idx >= dirs.length && active === 0)) {
+        resolve();
+      }
+    }
+    next();
+  });
 }
 
 async function deletePath(
