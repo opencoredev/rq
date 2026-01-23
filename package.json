@@ -1,5 +1,5 @@
 {
-  "name": "rq-rm",
+  "name": "@tryosschat/rq",
   "version": "1.0.1",
   "description": "Lightning-fast rm alternative powered by Bun - 2-4x faster file deletion",
   "module": "src/index.ts",
@@ -14,31 +14,18 @@
   "scripts": {
     "build": "bun build src/cli.ts --compile --outfile dist/rq",
     "test": "bun test",
-    "benchmark": "bun run benchmark/run.ts",
-    "prepublishOnly": "bun test"
+    "benchmark": "bun run benchmark/run.ts"
   },
-  "keywords": [
-    "rm",
-    "delete",
-    "remove",
-    "fast",
-    "cli",
-    "bun",
-    "filesystem",
-    "unlink",
-    "rmdir",
-    "recursive"
-  ],
   "author": "tryosschat",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tryosschat/rq.git"
   },
-  "bugs": {
-    "url": "https://github.com/tryosschat/rq/issues"
-  },
   "homepage": "https://github.com/tryosschat/rq#readme",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "engines": {
     "bun": ">=1.0.0"
   },

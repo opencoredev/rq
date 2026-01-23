@@ -1,9 +1,0 @@
-benchmark/
-native/
-*.test.ts
-.gitignore
-.cursor/
-.sisyphus/
-tsconfig.json
-CLAUDE.md
-bun.lock

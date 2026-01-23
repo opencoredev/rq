@@ -4,8 +4,7 @@
     <strong>Lightning-fast rm alternative powered by Bun</strong>
   </p>
   <p align="center">
-    <a href="https://www.npmjs.com/package/rq-rm"><img src="https://img.shields.io/npm/v/rq-rm.svg" alt="npm version"></a>
-    <a href="https://github.com/tryosschat/rq/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/rq-rm.svg" alt="license"></a>
+    <a href="https://github.com/tryosschat/rq/blob/main/LICENSE"><img src="https://img.shields.io/github/license/tryosschat/rq.svg" alt="license"></a>
     <a href="https://github.com/tryosschat/rq"><img src="https://img.shields.io/github/stars/tryosschat/rq.svg?style=social" alt="GitHub stars"></a>
   </p>
 </p>
@@ -31,10 +30,10 @@ rq -rf node_modules  # 2-4x faster!
 
 ```bash
 # With bun (recommended)
-bun install -g rq-rm
+bun install -g @tryosschat/rq --registry https://npm.pkg.github.com
 
 # With npm
-npm install -g rq-rm
+npm install -g @tryosschat/rq --registry https://npm.pkg.github.com
 ```
 
 ## Usage
