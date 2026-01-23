@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { rq, type RqOptions } from "./rq";
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 
 const HELP = `Usage: rq [OPTION]... [FILE]...
 Remove (unlink) the FILE(s).
