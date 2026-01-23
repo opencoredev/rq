@@ -1,6 +1,6 @@
 {
   "name": "rq-rm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lightning-fast rm alternative powered by Bun - 2-4x faster file deletion",
   "module": "src/index.ts",
   "type": "module",
