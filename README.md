@@ -29,11 +29,11 @@ rq -rf node_modules  # 2-4x faster!
 ## Installation
 
 ```bash
-# With bun (recommended)
-bun install -g @tryosschat/rq --registry https://npm.pkg.github.com
+# One-liner (downloads compiled binary)
+curl -fsSL https://github.com/tryosschat/rq/releases/latest/download/rq-linux-x64 -o /usr/local/bin/rq && chmod +x /usr/local/bin/rq
 
-# With npm
-npm install -g @tryosschat/rq --registry https://npm.pkg.github.com
+# Or clone + link (requires bun)
+git clone https://github.com/tryosschat/rq.git && cd rq && bun link
 ```
 
 ## Usage
