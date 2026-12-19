@@ -26,6 +26,14 @@ export async function rq(paths: string[], options: RqOptions = {}): Promise<RqRe
   const result: RqResult = { deleted: 0, errors: [], skipped: 0 };
   const preserveRoot = options.noPreserveRoot !== true;
   
+  if (options.interactiveOnce && (paths.length > 3 || options.recursive)) {
+    const action = options.recursive ? "recursively remove" : "remove";
+    if (!(await promptUser(`rq: ${action} ${paths.length} operand(s)?`))) {
+      result.skipped = paths.length;
+      return result;
+    }
+  }
+
   if (options.recursive && options.force && !options.interactive && !options.verbose && !options.oneFileSystem) {
     await turboDelete(paths, result, preserveRoot);
     return result;

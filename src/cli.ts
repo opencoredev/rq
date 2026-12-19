@@ -40,6 +40,7 @@ function parseArguments(): { paths: string[]; options: RqOptions } {
   };
   const paths: string[] = [];
   let endOfOptions = false;
+  let mode: "force" | "always" | "once" | undefined;
   
   for (const arg of args) {
     if (endOfOptions || !arg.startsWith("-") || arg === "-") {
@@ -61,7 +62,7 @@ function parseArguments(): { paths: string[]; options: RqOptions } {
           console.log(`rq ${VERSION}`);
           process.exit(0);
         case "--force":
-          options.force = true;
+          mode = "force";
           break;
         case "--recursive":
           options.recursive = true;
@@ -93,13 +94,13 @@ function parseArguments(): { paths: string[]; options: RqOptions } {
       for (const flag of flags) {
         switch (flag) {
           case "f":
-            options.force = true;
+            mode = "force";
             break;
           case "i":
-            options.interactive = true;
+            mode = "always";
             break;
           case "I":
-            options.interactiveOnce = true;
+            mode = "once";
             break;
           case "r":
           case "R":
@@ -129,9 +130,9 @@ function parseArguments(): { paths: string[]; options: RqOptions } {
     process.exit(1);
   }
   
-  if (options.interactiveOnce && paths.length > 3) {
-    options.interactive = true;
-  }
+  options.force = mode === "force";
+  options.interactive = mode === "always";
+  options.interactiveOnce = mode === "once";
   
   return { paths, options };
 }
