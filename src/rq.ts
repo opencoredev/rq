@@ -68,8 +68,7 @@ async function turboDelete(paths: string[], result: RqResult, preserveRoot: bool
     } catch {}
   }
 
-  await deleteFilesConcurrent(allFiles);
-  result.deleted += allFiles.length;
+  await deleteFilesConcurrent(allFiles, result);
 
   const useParallelDirs = allDirs.length > 1000 && allFiles.length > allDirs.length * 2;
   
@@ -79,33 +78,46 @@ async function turboDelete(paths: string[], result: RqResult, preserveRoot: bool
     for (const depth of depths) {
       const dirs = dirsByDepth.get(depth);
       if (!dirs) continue;
-      await deleteDirsConcurrent(dirs);
-      result.deleted += dirs.length;
+      await deleteDirsConcurrent(dirs, result);
     }
   } else {
     for (let i = allDirs.length - 1; i >= 0; i--) {
-      try { rmdirSync(allDirs[i]!); result.deleted++; } catch {}
+      removeDir(allDirs[i]!, result);
     }
   }
   
   for (const rootDir of rootDirs) {
-    try { rmdirSync(rootDir); result.deleted++; } catch {}
+    removeDir(rootDir, result);
   }
 }
 
-async function deleteFilesConcurrent(files: string[]): Promise<void> {
-  if (files.length === 0) return;
-  
-  if (files.length <= 3000) {
-    await Promise.all(files.map(f => unlink(f).catch(() => {})));
-    return;
+function recordForceError(path: string, error: unknown, result: RqResult): void {
+  if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+  const message = error instanceof Error ? error.message : String(error);
+  result.errors.push(`rq: cannot remove '${path}': ${message}`);
+}
+
+function removeDir(path: string, result: RqResult): void {
+  try {
+    rmdirSync(path);
+    result.deleted++;
+  } catch (error) {
+    recordForceError(path, error, result);
   }
-  
-  const batchSize = files.length > 20000 ? 2000 : 1500;
-  
+}
+
+async function deleteFilesConcurrent(files: string[], result: RqResult): Promise<void> {
+  const batchSize = files.length <= 3000 ? 3000 : files.length > 20000 ? 2000 : 1500;
   for (let i = 0; i < files.length; i += batchSize) {
-    const batch = files.slice(i, Math.min(i + batchSize, files.length));
-    await Promise.all(batch.map(f => unlink(f).catch(() => {})));
+    const batch = files.slice(i, i + batchSize);
+    await Promise.all(batch.map(async (file) => {
+      try {
+        await unlink(file);
+        result.deleted++;
+      } catch (error) {
+        recordForceError(file, error, result);
+      }
+    }));
   }
 }
 
@@ -146,7 +158,7 @@ function groupDirsByDepth(dirs: string[]): Map<number, string[]> {
   return result;
 }
 
-async function deleteDirsConcurrent(dirs: string[]): Promise<void> {
+async function deleteDirsConcurrent(dirs: string[], result: RqResult): Promise<void> {
   if (dirs.length === 0) return;
   
   const concurrencyLimit = Math.min(dirs.length, 200);
@@ -160,7 +172,10 @@ async function deleteDirsConcurrent(dirs: string[]): Promise<void> {
         active++;
         const dir = dirs[idx++];
         if (!dir) { active--; continue; }
-        rmdir(dir).catch(() => {}).finally(() => {
+        rmdir(dir).then(
+          () => { result.deleted++; },
+          (error: unknown) => recordForceError(dir, error, result),
+        ).finally(() => {
           active--;
           if (idx >= dirs.length && active === 0) {
             resolve();
@@ -211,6 +226,10 @@ async function deletePath(
       if (options.recursive) {
         await deleteDirectoryRecursive(path, options, result);
       } else if (options.directory) {
+        if (options.interactive && !(await promptUser(`rq: remove directory '${path}'?`))) {
+          result.skipped++;
+          return;
+        }
         if (options.verbose) console.log(`removed directory '${path}'`);
         rmdirSync(path);
         result.deleted++;
@@ -218,6 +237,10 @@ async function deletePath(
         result.errors.push(`rq: cannot remove '${path}': Is a directory`);
       }
     } else {
+      if (options.interactive && !(await promptUser(`rq: remove regular file '${path}'?`))) {
+        result.skipped++;
+        return;
+      }
       if (options.verbose) console.log(`removed '${path}'`);
       unlinkSync(path);
       result.deleted++;
