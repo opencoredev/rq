@@ -43,6 +43,19 @@ test("deletes a single file", async () => {
   expect(existsSync(file)).toBe(false);
 });
 
+test("interactive mode leaves a top-level file in place on refusal", () => {
+  const file = join(TEST_DIR, "keep.txt");
+  writeFileSync(file, "hello");
+
+  const result = Bun.spawnSync([process.execPath, join(import.meta.dir, "cli.ts"), "-i", file], {
+    stdin: Buffer.from("no\n"),
+  });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout.toString()).toContain(file);
+  expect(existsSync(file)).toBe(true);
+});
+
 test("deletes multiple files", async () => {
   const files = [
     join(TEST_DIR, "a.txt"),
